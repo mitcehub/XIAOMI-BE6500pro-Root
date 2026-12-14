@@ -1,0 +1,8 @@
+# 排除节点配置（机场订阅信息）
+RD08_root_ssh/configs/
+
+# 系统临时文件
+*.tmp
+*.bak
+*~
+.screenshots/
