@@ -1,8 +1,38 @@
 # BE6500 Pro（RD08）系统记录
 
 小米 RD08 / BE6500 Pro，原厂 1.1.123，未降级、未改固件、未动 Bootloader。
-本仓库只保留两类东西：**系统记录文档** + **回滚用的固件和刷机工具**。
-记录按主题拆为 1 份总览 + 6 份正文 + 1 份固件兼容性说明，各节编号（§1–§11）沿用原文，便于交叉引用。
+
+## 🚀 快速开始：使用 AI 助手开启 Root
+
+**最简单的方式：** 将这个仓库克隆到本地，然后告诉你的 AI 编程助手：
+
+> "帮我开启小米 BE6500 Pro 路由器的 root 权限"
+
+AI 助手会自动：
+- ✅ 分析项目结构
+- ✅ 读取相关文档
+- ✅ 执行配置脚本（通过 38402 RPC 接口）
+- ✅ 验证 SSH 连接
+
+**支持的 AI 工具：**
+- OpenCode
+- Trae
+- Workbuddy
+- GitHub Copilot
+- Claude / ChatGPT
+
+**详细指南：** [快速开始指南](RD08_root_ssh/quick-start.md)
+
+---
+
+## 📦 项目内容
+
+本仓库包含：
+- **系统记录文档** - 深度审计报告（root、平台、网络、防火墙、存储等）
+- **自动化脚本** - 一键开启 root 和 SSH
+- **回滚资源** - 固件文件和刷机工具
+
+记录按主题拆为 1 份总览 + 6 份正文 + 2 份指南（快速开始、固件兼容性），各节编号（§1–§11）沿用原文，便于交叉引用。
 
 **测试基准：** 小米 BE6500 Pro (RD08) 固件版本 **1.1.123** (`miwifi_rd08_all_10c3b_1.1.123.bin`)  
 其他固件版本未测试，详见 [固件版本兼容性说明](RD08_root_ssh/firmware-compatibility.md)。
@@ -17,26 +47,33 @@ BE6500Pro/
 ├─ flashing/
 │   └─ MIWIFIRepairTool.x86.exe + 4 个 DLL   救砖/刷机工具
 └─ RD08_root_ssh/
-    ├─ firmware-compatibility.md           ★ 固件版本兼容性说明（必读）
-    ├─ 00-速览与附录.md              ★ 先读这个：速览结论 + 证据命令 + 脚本清单
-    ├─ 01-设备与root远程登录.md      §1 设备身份、38402 入口、SSH、刷机回滚、故障排查
-    ├─ 02-平台与软件兼容性.md        §2 平台/ABI/内核 + §8 musl/opkg/kmod
-    ├─ 03-文件系统与存储.md          §3 挂载表、共享 UBI 池、配额与推荐目录
-    ├─ 04-防火墙与网络加速.md        §4 防火墙 + §5 网络架构 + §6 NSS/ECM
-    ├─ 05-服务启动与系统升级.md      §7 procd/启动时序 + §9 A/B 升级与持久性
-    ├─ 06-安全审计与结论.md          §10 安全审计 + §11 最终结论
+    ├─ quick-start.md                    ★ AI 助手快速开始指南
+    ├─ firmware-compatibility.md         ★ 固件版本兼容性说明
+    ├─ 00-速览与附录.md                  ★ 系统记录总览
+    ├─ 01-设备与root远程登录.md          §1 设备身份、38402 入口、SSH、刷机回滚、故障排查
+    ├─ 02-平台与软件兼容性.md            §2 平台/ABI/内核 + §8 musl/opkg/kmod
+    ├─ 03-文件系统与存储.md              §3 挂载表、共享 UBI 池、配额与推荐目录
+    ├─ 04-防火墙与网络加速.md            §4 防火墙 + §5 网络架构 + §6 NSS/ECM
+    ├─ 05-服务启动与系统升级.md          §7 procd/启动时序 + §9 A/B 升级与持久性
+    ├─ 06-安全审计与结论.md              §10 安全审计 + §11 最终结论
     └─ scripts/
-        ├─ rd08_enable_ssh.py      PC 端一键恢复（重启后跑这个）
-        ├─ rd08_enable_ssh.sh      设备侧恢复脚本源码
-        ├─ probe_mpkg_rpc.py       只读 RPC 探测
-        └─ test_ssh_auth.py        SSH 认证排查用
+        ├─ rd08_enable_ssh.py           ★ 一键开启 root SSH
+        ├─ rd08_enable_ssh.sh           设备侧恢复脚本源码
+        ├─ probe_mpkg_rpc.py            只读 RPC 探测
+        └─ test_ssh_auth.py             SSH 认证排查用
 ```
 
 ## 文档索引
 
+### 快速开始
+| 文件 | 内容 |
+| --- | --- |
+| [快速开始指南](RD08_root_ssh/quick-start.md) | **推荐：**使用 AI 助手开启 root，手动操作步骤 |
+| [固件版本兼容性](RD08_root_ssh/firmware-compatibility.md) | 测试基准版本、兼容性注意事项、版本检查方法 |
+
+### 系统记录文档
 | 文件 | 内容 | 对应原章节 |
 | --- | --- | --- |
-| [固件版本兼容性说明](RD08_root_ssh/firmware-compatibility.md) | **必读：**测试基准版本、兼容性注意事项、版本检查方法 | - |
 | [00-速览与附录](RD08_root_ssh/00-速览与附录.md) | 一页结论表、证据命令清单、脚本清单 | §0、附录 A/B |
 | [01-设备与root远程登录](RD08_root_ssh/01-设备与root远程登录.md) | 设备身份、安全启动、38402 RPC、SSH 启用与恢复、刷机回滚、故障排查 | §1 |
 | [02-平台与软件兼容性](RD08_root_ssh/02-平台与软件兼容性.md) | OpenWrt 定制程度、ABI、内核、工具清单；musl/静态二进制/opkg/kmod | §2、§8 |
