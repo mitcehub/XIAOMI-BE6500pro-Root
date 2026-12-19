@@ -9,7 +9,7 @@ arch_os_read_cmdline_result() -> popen(cmd) 执行，输出回传。
 
 用法:
     python probe_mpkg_rpc.py [host] [port] [cmd]
-默认: 192.168.2.185 38402 id
+默认: 192.168.31.1 38402 id
 """
 import json
 import os
@@ -145,7 +145,7 @@ def rpc(host, port, cmd, timeout=8.0):
 
 
 def main():
-    host = sys.argv[1] if len(sys.argv) > 1 else "192.168.2.185"
+    host = sys.argv[1] if len(sys.argv) > 1 else "192.168.31.1"
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 38402
     cmds = sys.argv[3:] or ["id"]
     timeout = float(os.environ.get("RPC_TIMEOUT", "8"))
