@@ -1,6 +1,6 @@
 #!/bin/sh
 # ⚠️ 已过时（2026-12-19）：手工起 Tproxy 没有 deadman/守卫，且依赖已修复的 bridge-nf 与启动钩子。
-# 切换请用 /data/other_vol/ShellCrash/switch_tproxy.sh；完整记录见 RD08_root_ssh/07-ShellCrash-Tproxy配置与踩坑记录.md
+# 切换请用 /data/other_vol/ShellCrash/switch_tproxy.sh；完整记录见 RD08_root_ssh/07-ShellCrash-Tproxy配置教程.md
 # 启动 ShellCrash 内核并注入透明代理防火墙规则（Tproxy）
 CRASHDIR=/data/other_vol/ShellCrash
 . "$CRASHDIR"/libs/get_config.sh

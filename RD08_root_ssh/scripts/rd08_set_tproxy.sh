@@ -1,7 +1,7 @@
 #!/bin/sh
 # ⚠️ 已过时（2026-12-19）：此脚本未处理 bridge-nf-call-iptables 导致 Tproxy 断网的根因，且会删除 ipv6_redir。
 # 请改用 /data/other_vol/ShellCrash/switch_tproxy.sh（45s deadman 自动回退）；
-# 完整记录见 RD08_root_ssh/07-ShellCrash-Tproxy配置与踩坑记录.md
+# 完整记录见 RD08_root_ssh/07-ShellCrash-Tproxy配置教程.md
 # 切换为 路由器模式 + Tproxy 透明代理（TCP+UDP 全量进内核）
 # 保持 cn_ip_route=OFF（防火墙层不绕过大陆），common_ports=OFF（所有端口都劫持）
 CRASHDIR=/data/other_vol/ShellCrash
