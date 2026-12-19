@@ -26,7 +26,7 @@ https://github.com/mitcehub/XIAOMI-BE6500pro-Root
 - **刷机工具：** MIWIFIRepairTool.x86.exe
 - **核心脚本：** rd08_enable_ssh.py（一键开启 root SSH）
 - **系统文档：** 深度审计报告（平台、网络、存储、安全等）
-- **ShellCrash Tproxy 配置教程：** [RD08_root_ssh/07-ShellCrash-Tproxy配置教程.md](RD08_root_ssh/07-ShellCrash-Tproxy配置教程.md) — 从零配置 / 恢复出厂后重建 Tproxy 的完整步骤、验收方法与常见问题
+- **ShellCrash Tproxy 配置教程：** [RD08_root_ssh/07-ShellCrash-Tproxy配置.md](RD08_root_ssh/07-ShellCrash-Tproxy配置.md) — 从零配置 / 恢复出厂后重建 Tproxy 的完整步骤、验收方法与常见问题
 
 ---
 
