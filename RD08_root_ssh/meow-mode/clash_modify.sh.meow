@@ -270,6 +270,33 @@ merger_yaml() {
                 END { if (ing) print line }
             ' "$TMPDIR"/config.yaml >"$TMPDIR"/config.yaml.gtmp && mv -f "$TMPDIR"/config.yaml.gtmp "$TMPDIR"/config.yaml
         fi
+        # [meow-mode] 清掉 meow 不认识或不再使用的 ShellCrash/mihomo 遗留键：
+        #   experimental（含无效的 interface-name: en0）、顶部 use-system-hosts（改用 user.yaml 中 dns.use-system-hosts）、
+        #   空 authentication。避免每次启动都刷 unknown keys 告警。
+        sed -i '/^experimental:/d; /^use-system-hosts:/d; /^authentication: \[""\]$/d' "$TMPDIR"/config.yaml
+        # [meow-mode] meow 扩展：记录每条 TCP 连接的 DNS/规则/拨号链路（GET /connections/{id}）
+        grep -q '^connection-notes:' "$TMPDIR"/config.yaml || echo 'connection-notes: true' >>"$TMPDIR"/config.yaml
+        # [meow-mode] TLS/HTTP/QUIC SNI 嗅探：客户端走 DoH 或使用缓存 IP 时仍能按域名规则分流。
+        # 首次字节嗅探，超时 100ms；override-destination=false 只影响规则匹配，不改写目标地址。
+        if ! grep -q '^sniffer:' "$TMPDIR"/config.yaml; then
+            cat >>"$TMPDIR"/config.yaml <<'MEOW_SNIFFER_EOF'
+
+sniffer:
+  enable: true
+  timeout: 100
+  parse-pure-ip: true
+  override-destination: false
+  skip-domain:
+    - '+.push.apple.com'
+  sniff:
+    TLS:
+      ports: [443, 8443]
+    HTTP:
+      ports: [80, '8080-8880']
+    QUIC:
+      ports: [443]
+MEOW_SNIFFER_EOF
+        fi
     fi
 }
 

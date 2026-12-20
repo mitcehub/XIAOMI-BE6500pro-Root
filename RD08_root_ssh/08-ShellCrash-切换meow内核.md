@@ -43,7 +43,7 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 | `CrashCore.raw` | 当前内核（meow，15.1MiB）；与 `meow-mode/meow` 是硬链接（同一 inode，`links=2`），只占一份空间 |
 | `meow-mode/meow` | meow 原件（15.1MiB；`switch_meow.sh` 用硬链接装到 `CrashCore.raw`，硬链接失败才回退 `cp`） |
 | `meow-mode/CrashCore.mihomo.gz` | gzip -9 压缩备份的 mihomo 原件（19.6MiB，压缩前 54.7MiB，省约 35MiB；解压后 sha256 `482a2c247334e892356598d956d492067d100cc7cc874145b0e0c96e4529db13`，与 PC 本地 `bak20261219` 里原件一致）；`force_mihomo.sh` 用 `gzip -dc` 解压到临时文件后原子替换 `CrashCore.raw` |
-| `meow-mode/clash_modify.sh.meow` | 已加入 `.meow_mode` 分支的 `starts/clash_modify.sh`：跳过 `redir-port/tproxy-port`、在 `split_and_customize_yaml_parts` 写入 `listeners`（经 `test_yaml` 用 `meow -t` 预检）、在 `merger_yaml` 转换 `?proxy=` 并显式声明 `GLOBAL` 策略组固定面板顺序 |
+| `meow-mode/clash_modify.sh.meow` | 已加入 `.meow_mode` 分支的 `starts/clash_modify.sh`：跳过 `redir-port/tproxy-port`、在 `split_and_customize_yaml_parts` 写入 `listeners`（经 `test_yaml` 用 `meow -t` 预检）、在 `merger_yaml` 转换 `?proxy=`、显式声明 `GLOBAL` 固定面板顺序、清理 meow 不识别/不用的遗留键（`experimental`、顶层 `use-system-hosts`、空 `authentication`）、追加 `connection-notes: true` 与 `sniffer:`（TLS/HTTP/QUIC 嗅探） |
 | `meow-mode/tproxy_guard.sh.meow` | 守卫：`check`/`minute` 在 meow 模式下检查 7893/1053 监听；**开机自启失败也能自愈**（meow 模式下无进程/端口/规则缺失连续 2 分钟 → 自动 `force_mihomo.sh --redir`；ShellCrash 正常停止会移除 `shellcrash_mark` 链，此时不干预） |
 | `meow-mode/force_redir.sh.meow` | `.meow_mode` 存在时调用 `force_mihomo.sh --redir` |
 | `meow-mode/force_mihomo.sh` | **一键回退**：停 ShellCrash → 恢复 mihomo 内核（支持 `CrashCore.mihomo` 或 `CrashCore.mihomo.gz`，先写 `.mihomo.raw.tmp` 再 `mv` 原子替换，避免写穿硬链接）、原 `clash_modify.sh`、原 `yamls/config.yaml`、原守卫、`cache.db` → 删除 `.meow_mode` → 重启 ShellCrash |
@@ -162,7 +162,55 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 
 ---
 
-## 六、常见问题
+## 六、meow 特性与配置体检（2026-12-20）
+
+当前运行版本为 meow-rs 最新稳定版 **v0.32.0**（2026-12-17 发布）。用 `meow -t`、`GET /configs`、`GET /dns/query`、`GET /connections`、`GET /logbook` 逐项对照后，做了以下清理与启用：
+
+### 6.1 清理的无效/遗留配置（已在设备生效）
+
+| 项 | 位置 | 问题 | 处理 |
+| --- | --- | --- | --- |
+| `experimental: {ignore-resolve-fail: true, interface-name: en0}` | ShellCrash `set.yaml` 固定生成 | meow 不识别整个 `experimental` 块；`en0` 是 macOS 遗留，每次都刷 unknown keys 告警 | `clash_modify.sh.meow` 在 meow 模式下删除顶层行（meow 原生 `interface-name` 是顶层键，路由器不需要设） |
+| 顶层 `use-system-hosts: true` | ShellCrash `hosts.yaml` 固定生成 | meow 要求 `use-system-hosts` 放在 `dns:` 内，顶层写法被忽略 | 从 `yamls/user.yaml` 的 `dns:` 里启用 `use-system-hosts: true`，并删除生成配置里的顶层行；实测 `/dns/query?name=localhost` 返回 `127.0.0.1` |
+| `dns.ipv6: true`、`dns.cache-algorithm: arc` | `yamls/user.yaml` | meow DNS 不识别这两个 mihomo 键（IPv6 开关在顶层 `ipv6: true`） | 从 `user.yaml` 删除；实测 `www.google.com` 仍返回 AAAA |
+| 空 `authentication: [""]` | ShellCrash `set.yaml` 用空变量生成 | meow 把它当空认证列表，属无效行 | 生成配置中删除（若以后在 ShellCrash 设置了认证，该行非空则保留） |
+| `fakeipfilter_cn` / `fakeipfilter_!cn` 规则集 | `yamls/config.yaml`、`yamls-config-http.orig` | fake-ip 已关，两个规则集从未被引用，仍每天 HTTP 拉取一次 | 从两份配置删除，并删 `rule-providers/fakeipfilter_*.yaml` 缓存；规则集缓存从 25 个降到 23 个 |
+
+清理后 `meow -t` 校验的顶层/DNS/嗅探告警为 **0**。
+
+### 6.2 启用的 meow 扩展
+
+- **`sniffer:`（TLS/HTTP/QUIC 域名嗅探）**：`enable: true, timeout: 100, parse-pure-ip: true, override-destination: false, skip-domain: ['+.push.apple.com']`，端口 `TLS: [443, 8443]`、`HTTP: [80, 8080-8880]`、`QUIC: [443]`。
+  - 作用：客户端走 DoH 或使用缓存 IP、DNS 反查表里没有域名时，仍能嗅出 SNI/Host 命中域名规则；不修改目标地址（`override-destination: false`）。
+  - 实测：PC 上 `curl --resolve www.youtube.com:443:142.251.154.4 https://www.youtube.com/`（完全不经过路由器 DNS），`/connections` 中该连接 `host: ""`、`sniffHost: "www.youtube.com"`、`rulePayload: "youtube_domain"`、`chains: ["🇭🇰香港HY2-001|家宽", "🇭🇰🇹🇼港台自动", "🚀 节点选择"]`，分流正确。
+- **`connection-notes: true`**：meow 扩展，设计上用于 `GET /connections/{id}` 记录 DNS/规则匹配/拨号链路。配置已写入并生效；实测 v0.32.0 经 TPROXY 的连接 `notes` 仍返回空数组（API 兼容、无副作用，留待后续版本观察）。
+- **`logbook`（默认开启）**：`GET /logbook?level=warning&limit=20` 查看重启、重载、provider/规则更新等引擎事件；实测 `engine.start`/`engine.stop`/`config.reload` 记录正常，`level=warning` 为空。
+- **`traffic-ledger`（默认开启）**：`/data/other_vol/ShellCrash/traffic/traffic.db`，`GET /traffic/ledger` 可按天、主机、策略、接口查询流量。
+- 其它兼容可用的 API：`/statistics`、`/dns/results`、`/cache/dns/flush`、`/providers/rules`、`/listeners`、`/metrics`。
+
+### 6.3 已知无害告警（不用处理）
+
+- `unknown keys in proxy ...: alterId, cipher`：Airport_02 的 94 个 vless 节点带这两个 mihomo 遗留字段，meow 忽略；不要全局删 `cipher`，否则会误伤 ss 节点。
+- `hysteria2[...]: skip-cert-verify is ignored because fingerprint is set`：节点自带证书指纹时以指纹为准，更安全。
+- `flow: xtls-rprx-vision applies to TCP only`：说明类提示；本机已用规则拒绝非 CN 的 UDP 443（QUIC），客户端会回退 TCP。
+
+### 6.4 暂不启用的功能
+
+- `tun`：路由器继续用 ShellCrash iptables TPROXY，不需要 TUN。
+- `enhanced-mode: fake-ip`：保持 `redir-host`，避免与 dnsmasq 现有链路变化。
+- `dialer-proxy` 链式代理、MASQUE、WireGuard 等：当前订阅用不到。
+- provider `health-check.lazy`：meow 明确不实现（成员仍按 interval 全量探测）。
+- `prefer-h3`：需要构建带 `dns-quic` 特性，当前 release 未确认，不盲开。
+
+### 6.5 部署与验收（2026-12-20 17:19 实测）
+
+- 原件备份在设备 `meow-mode/backup-20261220/`（`user.yaml`、`yamls-config.yaml`、`yamls-config-http.orig`、`clash_modify.sh`）。
+- `start.sh restart` 后：`pid comm=CrashCore`、`/version` v0.32.0、`tproxy_guard.sh check` `bad=[]`、4 个 provider（55/110/49/2）、23 个 rule-providers；`/configs` 显示 `sniffing: true`、`redir-port: 0`、`tproxy-port: 0`。
+- PC：baidu 200 / gstatic 204 / google 204 / github 200；DNS `www.google.com` 返回真实 IPv4/IPv6；meow RSS ≈ 49MB；`/data/other_vol` 可用约 103MB。
+
+---
+
+## 七、常见问题
 
 **Q1：为什么不能直接用 meow 的 `tproxy-port`？**
 meow 顶层 `tproxy-port` 会启用它自带的 nftables 主机防火墙（本机 OpenWrt 18.06 没有 `nft` 命令），同时默认是 REDIRECT 语义；所以必须删掉顶层端口，改用 `listeners: type: tproxy + transparent: true + firewall: false`，由 ShellCrash 的 iptables TPROXY 规则接管。
