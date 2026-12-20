@@ -40,14 +40,14 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 
 | 路径 | 作用 |
 | --- | --- |
-| `CrashCore.raw` | 当前内核（meow，15.8MB） |
-| `meow-mode/meow` | meow 原件（切换与恢复时复制） |
-| `meow-mode/CrashCore.mihomo` | 备份的 mihomo 原件（57MB，回退时复制回 `CrashCore.raw`） |
+| `CrashCore.raw` | 当前内核（meow，15.1MiB）；与 `meow-mode/meow` 是硬链接（同一 inode，`links=2`），只占一份空间 |
+| `meow-mode/meow` | meow 原件（15.1MiB；`switch_meow.sh` 用硬链接装到 `CrashCore.raw`，硬链接失败才回退 `cp`） |
+| `meow-mode/CrashCore.mihomo.gz` | gzip -9 压缩备份的 mihomo 原件（19.6MiB，压缩前 54.7MiB，省约 35MiB；解压后 sha256 `482a2c247334e892356598d956d492067d100cc7cc874145b0e0c96e4529db13`，与 PC 本地 `bak20261219` 里原件一致）；`force_mihomo.sh` 用 `gzip -dc` 解压到临时文件后原子替换 `CrashCore.raw` |
 | `meow-mode/clash_modify.sh.meow` | 已加入 `.meow_mode` 分支的 `starts/clash_modify.sh`：跳过 `redir-port/tproxy-port`、在 `split_and_customize_yaml_parts` 写入 `listeners`（经 `test_yaml` 用 `meow -t` 预检）、在 `merger_yaml` 转换 `?proxy=` 并显式声明 `GLOBAL` 策略组固定面板顺序 |
 | `meow-mode/tproxy_guard.sh.meow` | 守卫：`check`/`minute` 在 meow 模式下检查 7893/1053 监听；**开机自启失败也能自愈**（meow 模式下无进程/端口/规则缺失连续 2 分钟 → 自动 `force_mihomo.sh --redir`；ShellCrash 正常停止会移除 `shellcrash_mark` 链，此时不干预） |
 | `meow-mode/force_redir.sh.meow` | `.meow_mode` 存在时调用 `force_mihomo.sh --redir` |
-| `meow-mode/force_mihomo.sh` | **一键回退**：停 ShellCrash → 恢复 mihomo 内核、原 `clash_modify.sh`、原 `yamls/config.yaml`、原守卫、`cache.db` → 删除 `.meow_mode` → 重启 ShellCrash |
-| `meow-mode/switch_meow.sh` | **带 120s deadman 的切换脚本** |
+| `meow-mode/force_mihomo.sh` | **一键回退**：停 ShellCrash → 恢复 mihomo 内核（支持 `CrashCore.mihomo` 或 `CrashCore.mihomo.gz`，先写 `.mihomo.raw.tmp` 再 `mv` 原子替换，避免写穿硬链接）、原 `clash_modify.sh`、原 `yamls/config.yaml`、原守卫、`cache.db` → 删除 `.meow_mode` → 重启 ShellCrash |
+| `meow-mode/switch_meow.sh` | **带 120s deadman 的切换脚本**；已识别 `.gz` 备份（不会把 meow 误当 mihomo 备份），安装 meow 内核用硬链接共用 `meow-mode/meow` |
 | `meow-mode/deadman.sh` | 窗口内未 `touch /tmp/meow_confirmed` → 自动 `force_mihomo.sh`（恢复到精确的 mihomo+Tproxy 切换前状态） |
 | `meow-mode/mk-yamls-file.sh` | 把 `yamls/config.yaml` 的 `proxy-providers` 从 `type: http` 转成 `type: file` + `./provider_<name>.yaml` |
 | `meow-mode/update-providers.sh` | 从 `yamls-config-http.orig`（**含订阅链接，仅存设备，勿上传仓库**）提取 URL → curl 拉取 → 剥离 `ech-opts`、清理 `up/down: null` → 写 `provider_<name>.yaml`（chmod 600）→ 可选 API 热刷新 `PUT /providers/proxies/<name>` |
@@ -158,6 +158,7 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 - PC：baidu 200 / gstatic 204 / google 204 / github 200 / youtube 200（含 IPv6 直连与代理），DNS 返回真实 IP
 - 分组选择保持：🚀 节点选择=🇭🇰🇹🇼港台自动、🤖 AI=🇺🇸 美国自动、TikTok/Instagram/DIRECT 各就各位
 - 内存：meow RSS ≈ 48–52MB；`/data/other_vol` 剩余约 78MB（已清理临时 `meow-test/`）
+- **2026-12-20 17:09 空间优化后复测**：`CrashCore.mihomo` 54.7MiB 改为 `CrashCore.mihomo.gz` 19.6MiB（`gzip -9`，解压 sha256 一致），`CrashCore.raw` 与 `meow-mode/meow` 改硬链接（同 inode `links=2`）；`/data/other_vol/ShellCrash` 从 96.6MiB 降到 46.3MiB，`/data/other_vol` 可用从 78.2MiB 升到约 103.5MiB。`start.sh restart` 后 `pid=CrashCore`、`/version` v0.32.0、`bad=[]`、4 个 provider 正常、GLOBAL 顺序保持、分组选择未丢，PC baidu 200 / gstatic 204 / google 204 / github 200，meow RSS 40–53MB
 
 ---
 

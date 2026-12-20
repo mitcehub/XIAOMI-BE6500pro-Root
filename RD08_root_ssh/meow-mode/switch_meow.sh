@@ -15,10 +15,10 @@ for f in "$M/meow" "$M/clash_modify.sh.meow" "$M/tproxy_guard.sh.meow" "$M/force
          "$M/yamls-config-http.orig"; do
     [ -f "$f" ] || { echo "missing $f"; exit 1; }
 done
-[ -f "$M/CrashCore.mihomo" ] || [ -f "$CRASHDIR/CrashCore.raw" ] || { echo "no mihomo core"; exit 1; }
+[ -f "$M/CrashCore.mihomo" ] || [ -f "$M/CrashCore.mihomo.gz" ] || [ -f "$CRASHDIR/CrashCore.raw" ] || { echo "no mihomo core"; exit 1; }
 
-# 1) 首次备份 mihomo 资产（原 CrashCore.raw 被 mv 为 CrashCore.mihomo）
-if [ ! -f "$M/CrashCore.mihomo" ]; then
+# 1) 首次备份 mihomo 资产（原 CrashCore.raw 被 mv 为 CrashCore.mihomo；已存在 .gz 压缩备份时跳过）
+if [ ! -f "$M/CrashCore.mihomo" ] && [ ! -f "$M/CrashCore.mihomo.gz" ]; then
     mv "$CRASHDIR/CrashCore.raw" "$M/CrashCore.mihomo" || { echo "move mihomo core failed"; exit 1; }
 fi
 [ -f "$M/clash_modify.sh.orig" ] || cp -f "$CRASHDIR/starts/clash_modify.sh" "$M/clash_modify.sh.orig"
@@ -48,8 +48,15 @@ if [ -d "$CRASHDIR/meow-test/home/rule-providers" ] && [ ! -d "$CRASHDIR/rule-pr
 fi
 
 # 3) 安装 meow 内核（仍叫 CrashCore.raw，软链 /tmp/ShellCrash/CrashCore 保持 comm=CrashCore）
-cp -f "$M/meow" "$CRASHDIR/CrashCore.raw"
-chmod 755 "$CRASHDIR/CrashCore.raw"
+#    CrashCore.raw 与 meow-mode/meow 用硬链接共用同一份 15.1MB 二进制（省 Flash）；硬链接失败再退回复制
+rm -f "$CRASHDIR/.meow.raw.tmp"
+if ln "$M/meow" "$CRASHDIR/.meow.raw.tmp" 2>/dev/null; then
+    mv -f "$CRASHDIR/.meow.raw.tmp" "$CRASHDIR/CrashCore.raw"
+else
+    cp -f "$M/meow" "$CRASHDIR/.meow.raw.tmp" && chmod 755 "$CRASHDIR/.meow.raw.tmp" \
+        && mv -f "$CRASHDIR/.meow.raw.tmp" "$CRASHDIR/CrashCore.raw"
+fi
+chmod 755 "$M/meow" "$CRASHDIR/CrashCore.raw" 2>/dev/null
 
 # 4) 配置生成适配 + file provider 版 yamls
 cp -f "$M/clash_modify.sh.meow" "$CRASHDIR/starts/clash_modify.sh"

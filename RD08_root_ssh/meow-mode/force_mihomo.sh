@@ -14,11 +14,23 @@ echo "[$(date '+%F %T')] FORCE_MIHOMO start ($1)" >> "$LOG"
 # 停止 ShellCrash（清理防火墙规则与进程；meow 与 mihomo 进程名都是 CrashCore）
 /bin/ash "$CRASHDIR/start.sh" stop >> "$LOG" 2>&1
 
-# 恢复 mihomo 内核
+# 恢复 mihomo 内核（备份可为普通文件 CrashCore.mihomo 或 gzip 压缩 CrashCore.mihomo.gz）
+# 先写临时文件再原子替换 CrashCore.raw：CrashCore.raw 与 meow-mode/meow 是硬链接，直接 cp 会写穿同一 inode
+rm -f "$CRASHDIR/.mihomo.raw.tmp"
 if [ -f "$M/CrashCore.mihomo" ]; then
-    cp -f "$M/CrashCore.mihomo" "$CRASHDIR/CrashCore.raw"
-    chmod 755 "$CRASHDIR/CrashCore.raw"
+    cp -f "$M/CrashCore.mihomo" "$CRASHDIR/.mihomo.raw.tmp" && chmod 755 "$CRASHDIR/.mihomo.raw.tmp" \
+        && mv -f "$CRASHDIR/.mihomo.raw.tmp" "$CRASHDIR/CrashCore.raw"
+elif [ -f "$M/CrashCore.mihomo.gz" ]; then
+    if gzip -dc "$M/CrashCore.mihomo.gz" > "$CRASHDIR/.mihomo.raw.tmp"; then
+        chmod 755 "$CRASHDIR/.mihomo.raw.tmp"
+        mv -f "$CRASHDIR/.mihomo.raw.tmp" "$CRASHDIR/CrashCore.raw"
+    else
+        rm -f "$CRASHDIR/.mihomo.raw.tmp"
+        echo "[$(date '+%F %T')] gunzip CrashCore.mihomo.gz failed" >> "$LOG"
+    fi
 fi
+rm -f "$CRASHDIR/.mihomo.raw.tmp"
+chmod 755 "$CRASHDIR/CrashCore.raw" 2>/dev/null
 # 恢复原始脚本/配置
 [ -f "$M/clash_modify.sh.orig" ] && cp -f "$M/clash_modify.sh.orig" "$CRASHDIR/starts/clash_modify.sh"
 [ -f "$M/yamls-config-http.orig" ] && cp -f "$M/yamls-config-http.orig" "$CRASHDIR/yamls/config.yaml"
