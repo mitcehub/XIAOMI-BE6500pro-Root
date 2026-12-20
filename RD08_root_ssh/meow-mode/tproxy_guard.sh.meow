@@ -1,0 +1,113 @@
+#!/bin/sh
+# TPROXY 安全守卫 v2 (RD08 / ShellCrash)
+# 用法:
+#   tproxy_guard.sh minute              # crontab 每分钟: deadman(分钟级兜底) + 结构健康检查
+#   tproxy_guard.sh waitdeadline <秒>   # 秒级 deadman (switch_tproxy.sh 后台启动)
+#   tproxy_guard.sh check               # 立即做一次结构健康检查(只输出, 不改状态)
+PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH
+export PATH
+
+CRASHDIR=/data/other_vol/ShellCrash
+CFG="$CRASHDIR/configs/ShellCrash.cfg"
+LOG="$CRASHDIR/tproxy_guard.log"
+ARM=/tmp/tproxy_arm
+OK=/tmp/tproxy_confirmed
+FAILS=/tmp/tproxy_guard_fails
+SECRET=12345
+THRESH=2
+
+cur_mode() { sed -n 's/^redir_mod=//p' "$CFG" 2>/dev/null | head -1; }
+
+revert() {
+    if [ -f "$CRASHDIR/configs/.meow_mode" ] && [ -f "$CRASHDIR/meow-mode/force_mihomo.sh" ]; then
+        echo "[$(date '+%F %T')] REVERT -> mihomo+Redir ($1)" >> "$LOG"
+        rm -f "$ARM" "$FAILS"
+        /bin/sh "$CRASHDIR/meow-mode/force_mihomo.sh" --redir >> "$LOG" 2>&1
+        echo "[$(date '+%F %T')] revert finished, now: $(cur_mode), core=$(pidof CrashCore 2>/dev/null)" >> "$LOG"
+        return
+    fi
+    echo "[$(date '+%F %T')] REVERT -> Redir ($1)" >> "$LOG"
+    rm -f "$ARM" "$FAILS"
+    [ -f "$CFG" ] && sed -i 's/^redir_mod=.*/redir_mod=Redir/' "$CFG"
+    /bin/ash "$CRASHDIR/start.sh" restart >> "$LOG" 2>&1
+    echo "[$(date '+%F %T')] revert finished, now: $(cur_mode), core=$(pidof CrashCore 2>/dev/null)" >> "$LOG"
+}
+
+case "$1" in
+waitdeadline)
+    n=${2:-180}
+    i=0
+    while [ "$i" -lt "$n" ]; do
+        sleep 1
+        i=$((i + 1))
+        [ -f "$OK" ] && exit 0
+        [ -f "$ARM" ] || exit 0
+        [ "$(cur_mode)" = "Tproxy" ] || exit 0
+    done
+    [ -f "$OK" ] && exit 0
+    [ "$(cur_mode)" = "Tproxy" ] || exit 0
+    revert "precise deadman ${n}s timeout (not confirmed)"
+    exit 0
+    ;;
+check)
+    bad=""
+    ip rule 2>/dev/null | grep -q 'fwmark 0x1ed4' || bad="$bad rule4"
+    ip route show table 100 2>/dev/null | grep -q 'local default dev lo' || bad="$bad route4"
+    iptables -w -t mangle -S shellcrash_mark 2>/dev/null | grep -q 'TPROXY --on-port 7893' || bad="$bad mangle4"
+    if [ -f "$CRASHDIR/configs/.meow_mode" ]; then
+        netstat -lnt 2>/dev/null | grep -q ':7893 ' || bad="$bad listen7893"
+        netstat -lnt 2>/dev/null | grep -q ':1053 ' || bad="$bad listen1053"
+    else
+        code=$(curl -s -m 4 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $SECRET" http://127.0.0.1:9999/version 2>/dev/null)
+        [ "$code" = "200" ] || bad="$bad api($code)"
+    fi
+    echo "mode=$(cur_mode) core=$(pidof CrashCore 2>/dev/null) bad=[${bad# }]"
+    exit 0
+    ;;
+esac
+
+# ---- minute 模式 (crontab) ----
+[ -f "$CFG" ] || exit 0
+[ "$(cur_mode)" = "Tproxy" ] || { rm -f "$ARM" "$FAILS"; exit 0; }
+
+now=$(date +%s)
+if [ -f "$ARM" ] && [ ! -f "$OK" ]; then
+    dl=$(cat "$ARM" 2>/dev/null)
+    if [ -n "$dl" ] && [ "$now" -ge "$dl" ] 2>/dev/null; then
+        revert "cron deadman timeout (deadline $dl)"
+        exit 0
+    fi
+fi
+
+if [ -f "$CRASHDIR/configs/.meow_mode" ]; then
+    # meow 模式：没有 CrashCore 进程、端口或规则缺失都算异常（开机自启失败也能自愈）；
+    # ShellCrash 正常停止会移除 shellcrash_mark 链，此时不干预
+    iptables -w -t mangle -S shellcrash_mark >/dev/null 2>&1 || { rm -f "$FAILS"; exit 0; }
+    bad=""
+    pidof CrashCore >/dev/null 2>&1 || bad="$bad noproc"
+    ip rule 2>/dev/null | grep -q 'fwmark 0x1ed4' || bad="$bad rule4"
+    ip route show table 100 2>/dev/null | grep -q 'local default dev lo' || bad="$bad route4"
+    iptables -w -t mangle -S shellcrash_mark 2>/dev/null | grep -q 'TPROXY --on-port 7893' || bad="$bad mangle4"
+    netstat -lnt 2>/dev/null | grep -q ':7893 ' || bad="$bad listen7893"
+    netstat -lnt 2>/dev/null | grep -q ':1053 ' || bad="$bad listen1053"
+else
+    pidof CrashCore >/dev/null 2>&1 || exit 0
+    bad=""
+    ip rule 2>/dev/null | grep -q 'fwmark 0x1ed4' || bad="$bad rule4"
+    ip route show table 100 2>/dev/null | grep -q 'local default dev lo' || bad="$bad route4"
+    iptables -w -t mangle -S shellcrash_mark 2>/dev/null | grep -q 'TPROXY --on-port 7893' || bad="$bad mangle4"
+    code=$(curl -s -m 4 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $SECRET" http://127.0.0.1:9999/version 2>/dev/null)
+    [ "$code" = "200" ] || bad="$bad api($code)"
+fi
+
+if [ -z "$bad" ]; then
+    rm -f "$FAILS"
+    exit 0
+fi
+
+n=$(cat "$FAILS" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "$FAILS"
+echo "[$(date '+%F %T')] check fail #$n:$bad" >> "$LOG"
+[ "$n" -ge "$THRESH" ] && revert "health check failed $n times:$bad"
+exit 0

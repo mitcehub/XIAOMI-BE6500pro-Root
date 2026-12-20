@@ -27,6 +27,7 @@ https://github.com/mitcehub/XIAOMI-BE6500pro-Root
 - **核心脚本：** rd08_enable_ssh.py（一键开启 root SSH）
 - **系统文档：** 深度审计报告（平台、网络、存储、安全等）
 - **ShellCrash Tproxy 配置教程：** [RD08_root_ssh/07-ShellCrash-Tproxy配置.md](RD08_root_ssh/07-ShellCrash-Tproxy配置.md) — 从零配置 / 恢复出厂后重建 Tproxy 的完整步骤、验收方法与常见问题
+- **ShellCrash 切换 meow 内核教程：** [RD08_root_ssh/08-ShellCrash-切换meow内核.md](RD08_root_ssh/08-ShellCrash-切换meow内核.md) — ShellCrash 外壳保留、仅把内核换成 meow-rs，带 120s deadman 自动回退与重启自愈（配套脚本见 `RD08_root_ssh/meow-mode/`）
 
 ---
 

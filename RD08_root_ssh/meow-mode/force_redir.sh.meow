@@ -1,0 +1,24 @@
+#!/bin/sh
+# 一键强制回退到 Redir (可离线、幂等; 供人工或本地 AI 直接调用)
+# 用法: /bin/sh /data/other_vol/ShellCrash/force_redir.sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH
+export PATH
+CRASHDIR=/data/other_vol/ShellCrash
+CFG="$CRASHDIR/configs/ShellCrash.cfg"
+LOG="$CRASHDIR/tproxy_guard.log"
+if [ -f "$CRASHDIR/configs/.meow_mode" ] && [ -f "$CRASHDIR/meow-mode/force_mihomo.sh" ]; then
+    /bin/sh "$CRASHDIR/meow-mode/force_mihomo.sh" --redir
+    exit 0
+fi
+echo "[$(date '+%F %T')] FORCE_REDIR invoked by $(whoami)" >> "$LOG"
+rm -f /tmp/tproxy_arm /tmp/tproxy_confirmed /tmp/tproxy_guard_fails
+if [ -f "$CFG" ]; then
+    sed -i 's/^redir_mod=.*/redir_mod=Redir/' "$CFG"
+    grep -q '^redir_mod=' "$CFG" || echo 'redir_mod=Redir' >> "$CFG"
+else
+    echo "[$(date '+%F %T')] FORCE_REDIR error: cfg missing" >> "$LOG"
+fi
+/bin/ash "$CRASHDIR/start.sh" restart >> "$LOG" 2>&1
+sleep 2
+echo "[$(date '+%F %T')] FORCE_REDIR done: redir_mod=$(sed -n 's/^redir_mod=//p' "$CFG" | head -1) core=$(pidof CrashCore 2>/dev/null)" >> "$LOG"
+echo "redir_mod=$(sed -n 's/^redir_mod=//p' "$CFG" | head -1) core=$(pidof CrashCore 2>/dev/null)"
