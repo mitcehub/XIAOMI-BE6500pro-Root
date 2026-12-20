@@ -30,6 +30,7 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 | 进程名 | `CrashCore` | 以 `CrashCore.raw` 文件名安装，`/tmp/ShellCrash/CrashCore` 软链指向它，`comm=CrashCore` |
 | 资源占用 | mihomo 常驻约 57MB 文件 | meow 二进制 15.8MB，运行 RSS 约 48–52MB |
 | API | `/version` 返回 `v1.19.35` | `/version` 返回 `{"version":"v0.32.0","meta":true}`；`/proxies`、`/providers/proxies`、`/rules`、PUT 选组均兼容 Zashboard / ShellCrash `web_save`/`web_restore` |
+| 策略组顺序（Zashboard 面板） | 自动创建的 `GLOBAL.all` 保持配置顺序 | meow 自动生成的 `GLOBAL.all` **按名称 Unicode 排序**（主策略组置顶），而 Zashboard 按 `GLOBAL.all` 下标排策略组，面板会变成「漏网之鱼、自动选择、各区域自动…节点选择」的乱序；`clash_modify.sh.meow` 在 `merger_yaml` 里显式补一个 `GLOBAL` 策略组（按 `yamls/config.yaml` 顺序列出 13 个策略组），跳过 meow 自动生成，面板即恢复原顺序 |
 
 ---
 
@@ -42,7 +43,7 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 | `CrashCore.raw` | 当前内核（meow，15.8MB） |
 | `meow-mode/meow` | meow 原件（切换与恢复时复制） |
 | `meow-mode/CrashCore.mihomo` | 备份的 mihomo 原件（57MB，回退时复制回 `CrashCore.raw`） |
-| `meow-mode/clash_modify.sh.meow` | 已加入 `.meow_mode` 分支的 `starts/clash_modify.sh`：跳过 `redir-port/tproxy-port`、在 `split_and_customize_yaml_parts` 写入 `listeners`（经 `test_yaml` 用 `meow -t` 预检）、在 `merger_yaml` 转换 `?proxy=` |
+| `meow-mode/clash_modify.sh.meow` | 已加入 `.meow_mode` 分支的 `starts/clash_modify.sh`：跳过 `redir-port/tproxy-port`、在 `split_and_customize_yaml_parts` 写入 `listeners`（经 `test_yaml` 用 `meow -t` 预检）、在 `merger_yaml` 转换 `?proxy=` 并显式声明 `GLOBAL` 策略组固定面板顺序 |
 | `meow-mode/tproxy_guard.sh.meow` | 守卫：`check`/`minute` 在 meow 模式下检查 7893/1053 监听；**开机自启失败也能自愈**（meow 模式下无进程/端口/规则缺失连续 2 分钟 → 自动 `force_mihomo.sh --redir`；ShellCrash 正常停止会移除 `shellcrash_mark` 链，此时不干预） |
 | `meow-mode/force_redir.sh.meow` | `.meow_mode` 存在时调用 `force_mihomo.sh --redir` |
 | `meow-mode/force_mihomo.sh` | **一键回退**：停 ShellCrash → 恢复 mihomo 内核、原 `clash_modify.sh`、原 `yamls/config.yaml`、原守卫、`cache.db` → 删除 `.meow_mode` → 重启 ShellCrash |
@@ -179,3 +180,8 @@ mihomo 模式守卫用 API `/version` 200 判断；meow 模式改为 `netstat` �
 
 **Q6：升级 meow 怎么做？**
 把新的 meow 二进制覆盖到 `meow-mode/meow` 与 `CrashCore.raw`（先 `meow -t` 预检配置），`start.sh restart` 后在 120 秒内按 3.3 验收，通过 `touch /tmp/meow_confirmed`；失败自动回退。
+
+**Q7：面板策略组顺序乱了、少了个「韩国自动」？**
+- 顺序乱是 meow 自动生成的 `GLOBAL` 按名称 Unicode 排序（Zashboard 按 `GLOBAL.all` 下标渲染策略组）导致的，已在 `clash_modify.sh.meow` 的 `merger_yaml` 中显式声明 `GLOBAL`：`proxies: [🚀 节点选择, ♻️ 自动选择, 🇭🇰🇹🇼港台自动, 🇯🇵 日本自动, 🇰🇷 韩国自动, 🇸🇬 新加坡自动, 🇺🇸 美国自动, 🤖 AI, 🏞️ Instagram, 🎵 TikTok, 🪟 Microsoft, 🍏 Apple, 🐠 漏网之鱼]`，面板顺序即与 `yamls/config.yaml` 一致；增删策略组时同步改这一行。
+- 不需要重启也可热生效：把带 `GLOBAL` 行的配置传到 `/data/other_vol/ShellCrash/.run-config.yaml`，`curl -X PUT 'http://127.0.0.1:9999/configs?force=true' -H 'Authorization: Bearer 12345' -H 'Content-Type: application/json' -d '{"path":"/data/other_vol/ShellCrash/.run-config.yaml"}'`（返回 204，旧连接会断开但配置立即生效，测完删除该文件）。
+- 「韩国自动」是空组（`all: []`，4 个机场当前都没有命中过滤的韩国节点），Zashboard 自动隐藏空组，所以面板显示 12 个策略组而非 13 个，属正常现象；不想要可在 `yamls/config.yaml` 删掉该组并从 `GLOBAL` 列表移除。

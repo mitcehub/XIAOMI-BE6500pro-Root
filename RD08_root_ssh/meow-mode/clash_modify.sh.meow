@@ -256,7 +256,21 @@ merger_yaml() {
     #合并完整配置文件
     cut -c 1- "$TMPDIR"/set.yaml $yaml_dns $yaml_hosts $yaml_user $yaml_others $yaml_add >"$TMPDIR"/config.yaml
     # [meow-mode] mihomo 的 DNS 代理标记 #proxy 在 meow 中要写成 ?proxy=
-    [ -f "$CRASHDIR/configs/.meow_mode" ] && sed -i '/dns-query#/s/#/?proxy=/' "$TMPDIR"/config.yaml
+    if [ -f "$CRASHDIR/configs/.meow_mode" ]; then
+        sed -i '/dns-query#/s/#/?proxy=/' "$TMPDIR"/config.yaml
+        # [meow-mode] 显式声明 GLOBAL 策略组，保持策略组顺序与 yamls/config.yaml 一致。
+        # meow 自动生成的 GLOBAL.all 按名称 Unicode 排序，Zashboard 又按 GLOBAL.all 排策略组，
+        # 不声明时面板顺序会被打乱；这里把 13 个策略组按配置顺序写进 GLOBAL，顺序即恢复。
+        if ! grep -q 'name: GLOBAL, type: select' "$TMPDIR"/config.yaml; then
+            awk '
+                BEGIN { line = "  - {name: GLOBAL, type: select, proxies: [🚀 节点选择, ♻️ 自动选择, 🇭🇰🇹🇼港台自动, 🇯🇵 日本自动, 🇰🇷 韩国自动, 🇸🇬 新加坡自动, 🇺🇸 美国自动, 🤖 AI, 🏞️ Instagram, 🎵 TikTok, 🪟 Microsoft, 🍏 Apple, 🐠 漏网之鱼]}" }
+                /^proxy-groups:[[:space:]]*$/ { ing = 1; print; next }
+                ing && /^[^[:space:]#]/ { print line; ing = 0 }
+                { print }
+                END { if (ing) print line }
+            ' "$TMPDIR"/config.yaml >"$TMPDIR"/config.yaml.gtmp && mv -f "$TMPDIR"/config.yaml.gtmp "$TMPDIR"/config.yaml
+        fi
+    fi
 }
 
 test_yaml() {
