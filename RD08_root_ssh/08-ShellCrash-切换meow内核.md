@@ -258,7 +258,7 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 - `tproxy_guard.sh check` → `mode=Tproxy core=1343 bad=[]`；`minute` rc=0；监听 `:::7893`、`:::1053`、`127.0.0.1:7890`、`0.0.0.0:9999`
 - PC：baidu 200 / gstatic 204 / google 204 / github 200；meow RSS ≈ 50MB；`/data/other_vol` 可用约 91MB（含旧内核 8.1MiB 备份）
 - `logbook` 仍为 enabled（`external-controller` 已配置，v0.33.1 的 headless 默认关闭规则不触发）；`/traffic/ledger` 返回 200
-- 启动早期 `logbook` 有若干 `rule-provider.update` 报错（`testingcf.jsdelivr.net` TLS 15s 超时，来自重启瞬间代理链路尚未就绪），全部走本地 `rule-providers/` 缓存，不影响分流与联网
+- `logbook` 出现 `rule-provider.update` 报错（`testingcf.jsdelivr.net` TLS 15s 超时），全部走本地 `rule-providers/` 缓存，不影响分流与联网；真实原因是路由器直连 Cloudflare 镜像不稳定，已于当日 6.8 切换到 `fastly.jsdelivr.net` 修复
 
 v0.33.x 与本机相关的变更：
 
@@ -279,6 +279,36 @@ rm -f $CR/CrashCore.raw && ln $M/meow $CR/CrashCore.raw
 ```
 
 紧急兜底仍是一键回退 mihomo：`/bin/sh /data/other_vol/ShellCrash/meow-mode/force_mihomo.sh`。
+
+### 6.8 修复 rule-provider 刷新超时：镜像切换 testingcf → fastly（2026-12-23）
+
+**现象**：`logbook` 反复出现 `rule-provider.update` 警告，例如 `Updating rule provider 'tiktok_domain' failed: TLS handshake to testingcf.jsdelivr.net timed out after 15s`（面板提示 `rule-provider refresh failed`）。每天 24h 定时刷新和重启后的刷新都会有一部分规则集超时，个别报 `dial via proxy 'DIRECT': IO error: TCP candidate timed out`。
+
+**原因定位**（路由器上实测）：
+
+| 检查项 | 结果 |
+| --- | --- |
+| meow 拉取规则集走哪条链路 | rule-provider 未配置 `proxy:` 时默认 **DIRECT**（`effective_download_proxy`），不经代理 |
+| `testingcf.jsdelivr.net` 直连 IPv4 | 6 次中 2 次 8s 超时，其余约 1.0s；不稳定 |
+| `testingcf.jsdelivr.net` 直连 IPv6 | 3/3 全部超时（到 Cloudflare 的 IPv6 路径基本不可用） |
+| `fastly.jsdelivr.net` 直连 | IPv6 7/7 约 0.38s；IPv4 4/4 约 0.93s；`.mrs` 文件 200（1385 bytes） |
+| `cdn.jsdelivr.net` | 全部 0.5–7.5s 连接失败，不可用 |
+| `gcore.jsdelivr.net` | 6 次中 1 次超时，且多次 4.9s，偏慢 |
+| 缓存是否受损 | 无：失败的规则集继续用 `rule-providers/` 本地缓存，实际分流正常 |
+
+**改动**（设备端，先备份到 `meow-mode/backup-20261223-fastly-cdn/`：`yamls-config.yaml`、`yamls-config-http.orig`、`running-config.yaml`）：
+
+1. `meow-mode/yamls-config-http.orig` 与 `yamls/config.yaml` 中 23 处 `https://testingcf.jsdelivr.net/` 全部替换为 `https://fastly.jsdelivr.net/`（`sed -i 's#https://testingcf\.jsdelivr\.net/#https://fastly.jsdelivr.net/#g'`）。
+2. `CrashCore.raw -t -d /data/other_vol/ShellCrash -f yamls/config.yaml` 预检 `rc=0`、无 `error`。
+3. 运行配置 `/tmp/ShellCrash/config.yaml` 同样替换，拷为 `/data/other_vol/ShellCrash/.run-config.yaml`，`PUT /configs?force=true`（`{"path":"/data/other_vol/ShellCrash/.run-config.yaml"}`）返回 204 热加载，随后删除临时文件；**未重启内核**（`pid=1343` 不变）。
+
+**验收**：
+
+- `PUT /providers/rules/<name>` 逐个刷新 23 个规则集：23/23 返回 204，耗时 0.36–2.87s，`logbook` 新增 warning 数为 0，`/providers/rules` 的 `updatedAt` 全部更新到 2026-12-23T03:52Z，缓存文件 mtime 同步刷新
+- 联网：PC baidu 200 / gstatic 204 / google 204 / github 200
+- 守卫：`tproxy_guard.sh check` → `bad=[]`、`minute` rc=0；`/data/other_vol` 可用约 92MB
+
+**说明**：meow 的 rule-provider 支持 mihomo 兼容的 `proxy:` 字段（留空 = DIRECT）；如果以后某个镜像直连又抖动，可在对应 provider 后加 `proxy: 🚀 节点选择` 走代理拉取。回滚：把备份目录里的 `yamls-config.yaml`、`yamls-config-http.orig` 覆盖回原位，执行 `PUT /configs` 热加载或 `start.sh restart`。
 
 ---
 
