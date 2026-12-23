@@ -2,7 +2,7 @@
 
 > 适用设备：Xiaomi BE6500 Pro（RD08，192.168.31.1）· 固件 1.1.123
 > 前置：已完成 [07-ShellCrash-Tproxy配置.md](07-ShellCrash-Tproxy配置.md)，ShellCrash 以 `Tproxy` + mihomo 稳定运行
-> 结果：ShellCrash 外壳 / 防火墙 / DNS / 守卫 / 面板全部不变，仅把 `CrashCore.raw` 从 mihomo 换成 meow-rs v0.32.0（仍以 `CrashCore` 名字运行，`pidof CrashCore`、`killall CrashCore` 天然兼容）
+> 结果：ShellCrash 外壳 / 防火墙 / DNS / 守卫 / 面板全部不变，仅把 `CrashCore.raw` 从 mihomo 换成 meow-rs v0.33.1（初始部署为 v0.32.0，2026-12-23 升级，见 6.7；仍以 `CrashCore` 名字运行，`pidof CrashCore`、`killall CrashCore` 天然兼容）
 > 配套脚本：本目录 `meow-mode/` 下的 8 个文件（设备上位于 `/data/other_vol/ShellCrash/meow-mode/`）
 
 ---
@@ -29,7 +29,7 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 | DNS `nameserver-policy` 代理标记 | `"https://8.8.8.8/dns-query#🚀 节点选择"` | 改为 `"https://8.8.8.8/dns-query?proxy=🚀 节点选择"`（用 ASCII 模式 `sed -i '/dns-query#/s/#/?proxy=/'` 转换，避免 sed 匹配中文/emoji 失败） |
 | 进程名 | `CrashCore` | 以 `CrashCore.raw` 文件名安装，`/tmp/ShellCrash/CrashCore` 软链指向它，`comm=CrashCore` |
 | 资源占用 | mihomo 常驻约 57MB 文件 | meow 二进制 15.8MB，运行 RSS 约 48–52MB |
-| API | `/version` 返回 `v1.19.35` | `/version` 返回 `{"version":"v0.32.0","meta":true}`；`/proxies`、`/providers/proxies`、`/rules`、PUT 选组均兼容 Zashboard / ShellCrash `web_save`/`web_restore` |
+| API | `/version` 返回 `v1.19.35` | `/version` 返回 `{"version":"v0.33.1","meta":true}`（升级前为 v0.32.0）；`/proxies`、`/providers/proxies`、`/rules`、PUT 选组均兼容 Zashboard / ShellCrash `web_save`/`web_restore` |
 | 策略组顺序（Zashboard 面板） | 自动创建的 `GLOBAL.all` 保持配置顺序 | meow 自动生成的 `GLOBAL.all` **按名称 Unicode 排序**（主策略组置顶），而 Zashboard 按 `GLOBAL.all` 下标排策略组，面板会变成「漏网之鱼、自动选择、各区域自动…节点选择」的乱序；`clash_modify.sh.meow` 在 `merger_yaml` 里显式补一个 `GLOBAL` 策略组（按 `yamls/config.yaml` 顺序列出 13 个策略组），跳过 meow 自动生成，面板即恢复原顺序 |
 
 ---
@@ -68,7 +68,7 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 mkdir -p /data/other_vol/ShellCrash/meow-mode
 # 上传脚本后：
 chmod 755 /data/other_vol/ShellCrash/meow-mode/*.sh /data/other_vol/ShellCrash/meow-mode/*.meow
-# meow 原件（来自 meow-rs v0.32.0 aarch64-musl 发布包，sha256 19577abdcef26c4b09bbf4825ddfba5849044b1eb72d2759f6f08a62cf10e773）
+# meow 原件（当前为 meow-rs v0.33.1 aarch64-musl 发布包，sha256 84087220d6738a057bba57a133e38e435d0ee84c8a548e2eb4eb0b32dabdd6d9；初始部署版本 v0.32.0 的 sha256 为 19577abdcef26c4b09bbf4825ddfba5849044b1eb72d2759f6f08a62cf10e773）
 cp <meow二进制> /data/other_vol/ShellCrash/meow-mode/meow && chmod 755 /data/other_vol/ShellCrash/meow-mode/meow
 # 首份 yamls-config-http.orig 备份（含订阅 URL，留在设备）
 cp /data/other_vol/ShellCrash/yamls/config.yaml /data/other_vol/ShellCrash/meow-mode/yamls-config-http.orig
@@ -92,7 +92,7 @@ cat /proc/$p/comm          # CrashCore
 netstat -lntp | grep CrashCore   # 0.0.0.0:9999 / 127.0.0.1:7890 / :::7893 / :::1053
 /data/other_vol/ShellCrash/tproxy_guard.sh check   # mode=Tproxy core=... bad=[]
 curl -s -H "Authorization: Bearer 12345" http://127.0.0.1:9999/version
-# {"version":"v0.32.0","meta":true}
+# {"version":"v0.33.1","meta":true}
 ip rule | grep 0x1ed4; iptables -w -t mangle -S shellcrash_mark | grep TPROXY
 ```
 
@@ -164,7 +164,7 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 
 ## 六、meow 特性与配置体检（2026-12-20）
 
-当前运行版本为 meow-rs 最新稳定版 **v0.32.0**（2026-12-17 发布）。用 `meow -t`、`GET /configs`、`GET /dns/query`、`GET /connections`、`GET /logbook` 逐项对照后，做了以下清理与启用：
+本节体检基于当时运行的 meow-rs **v0.32.0**（2026-12-17 发布）；2026-12-23 已升级到最新稳定版 **v0.33.1**（2026-12-21 发布），升级记录见 6.7。用 `meow -t`、`GET /configs`、`GET /dns/query`、`GET /connections`、`GET /logbook` 逐项对照后，做了以下清理与启用：
 
 ### 6.1 清理的无效/遗留配置（已在设备生效）
 
@@ -199,7 +199,7 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 - `tun`：路由器继续用 ShellCrash iptables TPROXY，不需要 TUN。
 - `enhanced-mode: fake-ip`：保持 `redir-host`，避免与 dnsmasq 现有链路变化。
 - `dialer-proxy` 链式代理、MASQUE、WireGuard 等：当前订阅用不到。
-- provider `health-check.lazy`：meow 明确不实现（成员仍按 interval 全量探测）。
+- provider `health-check.lazy`：v0.32.0 未实现；**v0.33.0 起已实现**（空闲 provider 跳过周期探测，启动与成员变更时仍全量扫一次）。当前配置未启用，需要省 CPU 时可在 `proxy-providers.<name>` 下加 `lazy: true` 后重启验证。
 - `prefer-h3`：需要构建带 `dns-quic` 特性，当前 release 未确认，不盲开。
 
 ### 6.5 部署与验收（2026-12-20 17:19 实测）
@@ -232,6 +232,54 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 
 回滚（恢复 mitce）：把备份目录里的 4 个文件覆盖回原位置，执行 `/bin/sh /data/other_vol/ShellCrash/meow-mode/mk-yamls-file.sh`，再 `start.sh restart`。
 
+### 6.7 升级 meow 内核到 v0.33.1（2026-12-23）
+
+上游仓库 `meow-rs/meow-rs` 发布稳定版 **v0.33.1**（2026-12-21，前序 v0.33.0 同日发布；v0.32.0 为 2026-12-17），已从 v0.32.0 升级。
+
+发布包与校验（本机留存 `D:/节点工具/meow-rs/v0.33.1/`）：
+
+- `meow-v0.33.1-aarch64-unknown-linux-musl.tar.gz`（9404702 bytes）sha256 `19cd19555b55575d15974548ba60c84ee64b80e04917c9cc7f7d929fdce7deaf`
+- 包内 `meow` 二进制（15926888 bytes，ELF 64-bit ARM aarch64 静态链接）sha256 `84087220d6738a057bba57a133e38e435d0ee84c8a548e2eb4eb0b32dabdd6d9`
+- `meow.new -v` → `Meow Meta 0.33.1`
+
+升级步骤（带 deadman，失败自动回退 mihomo）：
+
+1. 上传 `/data/other_vol/ShellCrash/meow-mode/meow.new`，`chmod 755`，设备上核对 sha256。
+2. 预检：`meow.new -v`；`meow.new -t -d /data/other_vol/ShellCrash -f /tmp/ShellCrash/config.yaml` 返回 `Configuration test passed`、`rc=0`（当前配置 256 行告警输出均为已知无害项：103 条 `unknown keys in proxy`（含 `alterId`/`cipher`/`mport`）、30 条 `skip-cert-verify is ignored`、若干 `xtls-rprx-vision` 说明）。
+3. 备份旧内核：`meow-mode/backup-v0.32.0/meow.v0.32.0.gz`（`gzip -9`，约 8.1MiB）+ `meow.v0.32.0.sha256`。
+4. 武装 `deadman.sh 120`（`/tmp/meow_switch_arm` + 清 `/tmp/meow_confirmed`）→ `start.sh stop` → `ln -f meow.new meow` → 删 `CrashCore.raw` 后 `ln meow CrashCore.raw`（保持硬链接 `links=2`）→ `start.sh start`。
+5. 端口就绪后按 3.3 验收，通过立即 `touch /tmp/meow_confirmed` 并删 `/tmp/meow_switch_arm` 解除 deadman；删除 `meow.new`。
+
+验收（`start.sh` 日志 `2026-12-23_11:45:34~ShellCrash服务已启动！`）：
+
+- `/version` 返回 `v0.33.1; meta:true`；`pid=1343 comm=CrashCore`，`/proc/1343/exe → CrashCore.raw`，`meow` 与 `CrashCore.raw` 同 inode（`links=2`）
+- providers：`Airport_01=54`、`Airport_02=109`、`Airport_03=48`；rule-providers 23 个全部加载
+- 策略组保持：`🚀 节点选择=🇭🇰🇹🇼港台自动`（46 节点）、`🤖 AI=🇺🇸 美国自动`、`GLOBAL=🚀 节点选择`
+- `tproxy_guard.sh check` → `mode=Tproxy core=1343 bad=[]`；`minute` rc=0；监听 `:::7893`、`:::1053`、`127.0.0.1:7890`、`0.0.0.0:9999`
+- PC：baidu 200 / gstatic 204 / google 204 / github 200；meow RSS ≈ 50MB；`/data/other_vol` 可用约 91MB（含旧内核 8.1MiB 备份）
+- `logbook` 仍为 enabled（`external-controller` 已配置，v0.33.1 的 headless 默认关闭规则不触发）；`/traffic/ledger` 返回 200
+- 启动早期 `logbook` 有若干 `rule-provider.update` 报错（`testingcf.jsdelivr.net` TLS 15s 超时，来自重启瞬间代理链路尚未就绪），全部走本地 `rule-providers/` 缓存，不影响分流与联网
+
+v0.33.x 与本机相关的变更：
+
+- `health-check.lazy: true` 现在真正生效（空闲 provider 跳过周期探测），可按需启用
+- `logbook` / `traffic-ledger` 在无 `external-controller` 的 headless 模式默认关闭；本机有 API 端口，行为不变
+- 新增 `POST /upgrade/ui` 面板在线升级、AnyTLS 会话池参数、WireGuard 节点内 DNS、TUN 连接复用修复、非回环未认证 API 拒绝等（本机不涉及 TUN/WireGuard/服务端入站）
+- 新内核二进制比 v0.32.0 大 45KB（15926888 vs 15881704 bytes），RSS 仍在 50MB 左右
+
+回滚到 v0.32.0：
+
+```sh
+CR=/data/other_vol/ShellCrash; M=$CR/meow-mode
+/bin/ash $CR/start.sh stop
+gzip -dc $M/backup-v0.32.0/meow.v0.32.0.gz > $M/meow && chmod 755 $M/meow
+rm -f $CR/CrashCore.raw && ln $M/meow $CR/CrashCore.raw
+/bin/ash $CR/start.sh start
+# 校验：/version 应回到 v0.32.0，tproxy_guard.sh check 输出 bad=[]
+```
+
+紧急兜底仍是一键回退 mihomo：`/bin/sh /data/other_vol/ShellCrash/meow-mode/force_mihomo.sh`。
+
 ---
 
 ## 七、常见问题
@@ -252,7 +300,7 @@ mihomo 模式守卫用 API `/version` 200 判断；meow 模式改为 `netstat` �
 先 `force_mihomo.sh` 回退并确认 mihomo 正常，再删除 `/data/other_vol/ShellCrash/meow-mode/`、`provider_*.yaml`、`configs/.meow_mode`；`rule-providers/` 可留可删。
 
 **Q6：升级 meow 怎么做？**
-把新的 meow 二进制覆盖到 `meow-mode/meow` 与 `CrashCore.raw`（先 `meow -t` 预检配置），`start.sh restart` 后在 120 秒内按 3.3 验收，通过 `touch /tmp/meow_confirmed`；失败自动回退。
+按 6.7 流程：上传新二进制为 `meow.new` → 核对 sha256、`meow.new -v`、`meow.new -t -f /tmp/ShellCrash/config.yaml` 预检通过 → 旧内核 `gzip -9` 备份到 `meow-mode/backup-v<旧版本>/` → 武装 `deadman.sh 120` → `start.sh stop` → `ln -f meow.new meow` 并重建 `CrashCore.raw` 硬链接 → `start.sh start` → 120 秒内按 3.3 验收，通过后 `touch /tmp/meow_confirmed` 解除 deadman；失败自动回退 mihomo，旧内核可用备份还原。
 
 **Q7：面板策略组顺序乱了、少了个「韩国自动」？**
 - 顺序乱是 meow 自动生成的 `GLOBAL` 按名称 Unicode 排序（Zashboard 按 `GLOBAL.all` 下标渲染策略组）导致的，已在 `clash_modify.sh.meow` 的 `merger_yaml` 中显式声明 `GLOBAL`：`proxies: [🚀 节点选择, ♻️ 自动选择, 🇭🇰🇹🇼港台自动, 🇯🇵 日本自动, 🇰🇷 韩国自动, 🇸🇬 新加坡自动, 🇺🇸 美国自动, 🤖 AI, 🏞️ Instagram, 🎵 TikTok, 🪟 Microsoft, 🍏 Apple, 🐠 漏网之鱼]`，面板顺序即与 `yamls/config.yaml` 一致；增删策略组时同步改这一行。
