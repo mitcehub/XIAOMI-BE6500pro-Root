@@ -153,12 +153,12 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 
 - `pidof CrashCore` = meow 进程，`comm=CrashCore`，cmdline `/tmp/ShellCrash/CrashCore -d /data/other_vol/ShellCrash -f /tmp/ShellCrash/config.yaml`
 - 监听：`0.0.0.0:9999`、`127.0.0.1:7890`、`:::7893`、`:::1053`
-- `/version` 返回 `v0.32.0; meta:true`；`providers`：Airport_01=55、Airport_02=110、Airport_03=49、mitce=2
+- `/version` 返回 `v0.32.0; meta:true`；`providers`：Airport_01=55、Airport_02=110、Airport_03=49、mitce=2（当时 4 个机场；第 4 个 mitce 已于 2026-12-23 移除，见 6.6）
 - `tproxy_guard.sh check`：`mode=Tproxy core=... bad=[]`；`bridge-nf-call-iptables/ip6tables` 仍为 `0 0`
 - PC：baidu 200 / gstatic 204 / google 204 / github 200 / youtube 200（含 IPv6 直连与代理），DNS 返回真实 IP
 - 分组选择保持：🚀 节点选择=🇭🇰🇹🇼港台自动、🤖 AI=🇺🇸 美国自动、TikTok/Instagram/DIRECT 各就各位
 - 内存：meow RSS ≈ 48–52MB；`/data/other_vol` 剩余约 78MB（已清理临时 `meow-test/`）
-- **2026-12-20 17:09 空间优化后复测**：`CrashCore.mihomo` 54.7MiB 改为 `CrashCore.mihomo.gz` 19.6MiB（`gzip -9`，解压 sha256 一致），`CrashCore.raw` 与 `meow-mode/meow` 改硬链接（同 inode `links=2`）；`/data/other_vol/ShellCrash` 从 96.6MiB 降到 46.3MiB，`/data/other_vol` 可用从 78.2MiB 升到约 103.5MiB。`start.sh restart` 后 `pid=CrashCore`、`/version` v0.32.0、`bad=[]`、4 个 provider 正常、GLOBAL 顺序保持、分组选择未丢，PC baidu 200 / gstatic 204 / google 204 / github 200，meow RSS 40–53MB
+- **2026-12-20 17:09 空间优化后复测**：`CrashCore.mihomo` 54.7MiB 改为 `CrashCore.mihomo.gz` 19.6MiB（`gzip -9`，解压 sha256 一致），`CrashCore.raw` 与 `meow-mode/meow` 改硬链接（同 inode `links=2`）；`/data/other_vol/ShellCrash` 从 96.6MiB 降到 46.3MiB，`/data/other_vol` 可用从 78.2MiB 升到约 103.5MiB。`start.sh restart` 后 `pid=CrashCore`、`/version` v0.32.0、`bad=[]`、4 个 provider 正常（当时含 mitce）、GLOBAL 顺序保持、分组选择未丢，PC baidu 200 / gstatic 204 / google 204 / github 200，meow RSS 40–53MB
 
 ---
 
@@ -205,8 +205,32 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 ### 6.5 部署与验收（2026-12-20 17:19 实测）
 
 - 原件备份在设备 `meow-mode/backup-20261220/`（`user.yaml`、`yamls-config.yaml`、`yamls-config-http.orig`、`clash_modify.sh`）。
-- `start.sh restart` 后：`pid comm=CrashCore`、`/version` v0.32.0、`tproxy_guard.sh check` `bad=[]`、4 个 provider（55/110/49/2）、23 个 rule-providers；`/configs` 显示 `sniffing: true`、`redir-port: 0`、`tproxy-port: 0`。
+- `start.sh restart` 后：`pid comm=CrashCore`、`/version` v0.32.0、`tproxy_guard.sh check` `bad=[]`、4 个 provider（55/110/49/2；2026-12-23 移除 mitce 后为 3 个）、23 个 rule-providers；`/configs` 显示 `sniffing: true`、`redir-port: 0`、`tproxy-port: 0`。
 - PC：baidu 200 / gstatic 204 / google 204 / github 200；DNS `www.google.com` 返回真实 IPv4/IPv6；meow RSS ≈ 49MB；`/data/other_vol` 可用约 103MB。
+
+### 6.6 移除第 4 个机场 mitce（2026-12-23）
+
+第 4 个机场（`mitce`，订阅来自 `sub.mitce.io`）不再使用，已从设备与本地配置副本中完整移除，只保留 `Airport_01`、`Airport_02`、`Airport_03` 三个机场。
+
+设备端改动（`/data/other_vol/ShellCrash/`）：
+
+| 文件 | 改动 |
+| --- | --- |
+| `meow-mode/yamls-config-http.orig` | 删除 `mitce` 的 `proxy-providers` 整段（含订阅 URL），保留 `Airport_01/02/03` |
+| `meow-mode/update-providers.sh` | 刷新循环改为 `for n in Airport_01 Airport_02 Airport_03`，注释同步由 4 个改 3 个 |
+| `yamls/config.yaml` | 用 `meow-mode/mk-yamls-file.sh` 由前者重新生成，`proxy-providers` 只剩 3 个 `type: file` |
+| `provider_mitce.yaml` | 删除（旧节点缓存） |
+| `meow-mode/backup-20261223-drop-mitce/` | 改动前备份：`yamls-config.yaml`、`yamls-config-http.orig`、`update-providers.sh`、`provider_mitce.yaml` |
+
+验收（`start.sh restart` 后实测，服务日志 `2026-12-23_11:36:52~ShellCrash服务已启动！`）：
+
+- `/version` 返回 `v0.32.0; meta:true`；`/providers/proxies` 仅 `Airport_01=54`、`Airport_02=109`、`Airport_03=48`，无 mitce 节点残留
+- `tproxy_guard.sh check`：`mode=Tproxy core=... bad=[]`；`tproxy_guard.sh minute` rc=0，未产生 `/tmp/tproxy_guard_fails`
+- 监听 `:::7893`、`:::1053`、`127.0.0.1:7890`、`0.0.0.0:9999` 正常；`start.sh restart` 后约数秒端口才就绪，属正常启动过程
+- PC：baidu 200 / gstatic 204 / google 204；策略组加载正常，🚀 节点选择=🇭🇰🇹🇼港台自动 未丢
+- 守卫与一键回退脚本（`force_mihomo.sh` 等）未改动，仍可用
+
+回滚（恢复 mitce）：把备份目录里的 4 个文件覆盖回原位置，执行 `/bin/sh /data/other_vol/ShellCrash/meow-mode/mk-yamls-file.sh`，再 `start.sh restart`。
 
 ---
 
@@ -233,4 +257,4 @@ mihomo 模式守卫用 API `/version` 200 判断；meow 模式改为 `netstat` �
 **Q7：面板策略组顺序乱了、少了个「韩国自动」？**
 - 顺序乱是 meow 自动生成的 `GLOBAL` 按名称 Unicode 排序（Zashboard 按 `GLOBAL.all` 下标渲染策略组）导致的，已在 `clash_modify.sh.meow` 的 `merger_yaml` 中显式声明 `GLOBAL`：`proxies: [🚀 节点选择, ♻️ 自动选择, 🇭🇰🇹🇼港台自动, 🇯🇵 日本自动, 🇰🇷 韩国自动, 🇸🇬 新加坡自动, 🇺🇸 美国自动, 🤖 AI, 🏞️ Instagram, 🎵 TikTok, 🪟 Microsoft, 🍏 Apple, 🐠 漏网之鱼]`，面板顺序即与 `yamls/config.yaml` 一致；增删策略组时同步改这一行。
 - 不需要重启也可热生效：把带 `GLOBAL` 行的配置传到 `/data/other_vol/ShellCrash/.run-config.yaml`，`curl -X PUT 'http://127.0.0.1:9999/configs?force=true' -H 'Authorization: Bearer 12345' -H 'Content-Type: application/json' -d '{"path":"/data/other_vol/ShellCrash/.run-config.yaml"}'`（返回 204，旧连接会断开但配置立即生效，测完删除该文件）。
-- 「韩国自动」是空组（`all: []`，4 个机场当前都没有命中过滤的韩国节点），Zashboard 自动隐藏空组，所以面板显示 12 个策略组而非 13 个，属正常现象；不想要可在 `yamls/config.yaml` 删掉该组并从 `GLOBAL` 列表移除。
+- 「韩国自动」是空组（`all: []`，3 个机场当前都没有命中过滤的韩国节点），Zashboard 自动隐藏空组，所以面板显示 12 个策略组而非 13 个，属正常现象；不想要可在 `yamls/config.yaml` 删掉该组并从 `GLOBAL` 列表移除。

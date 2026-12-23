@@ -1,6 +1,6 @@
 #!/bin/sh
 # meow-mode 订阅刷新（RD08 / ShellCrash）
-# 从 meow-mode/yamls-config-http.orig 提取 4 个订阅 URL -> 拉取
+# 从 meow-mode/yamls-config-http.orig 提取 3 个订阅 URL -> 拉取
 # -> 剥离 ech-opts / 清理 up|down: null -> 写 /data/other_vol/ShellCrash/provider_<name>.yaml
 # -> 若 meow API 可用则热刷新 provider（PUT /providers/proxies/<name>）
 # 用法: update-providers.sh [--no-api]
@@ -80,7 +80,7 @@ fetch_one() {
 }
 
 updated=''
-for n in Airport_01 Airport_02 Airport_03 mitce; do
+for n in Airport_01 Airport_02 Airport_03; do
     fetch_one "$n" && updated="$updated $n"
 done
 log "updated:$updated"
