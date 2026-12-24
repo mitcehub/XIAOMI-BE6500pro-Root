@@ -137,7 +137,7 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 /bin/sh /data/other_vol/ShellCrash/meow-mode/update-providers.sh
 ```
 
-默认会顺带 `PUT /providers/proxies/<name>` 热刷新；加 `--no-api` 只更新文件。订阅 URL 来自 `meow-mode/yamls-config-http.orig`，**此文件包含订阅 token，仅留设备，不入库、不外传**。换机场时只改该文件里的 `url:` 与刷新循环，再跑一次 `update-providers.sh`、`mk-yamls-file.sh` 与 `start.sh restart`。
+默认会顺带 `PUT /providers/proxies/<name>` 热刷新；加 `--no-api` 只更新文件。定时刷新由 crontab 每小时第 17 分执行（`#MEOW-PROVIDER`），输出记入 `meow-mode/providers-cron.log`，脚本自身日志在 `/tmp/meow-providers.log`；拉取失败会保留旧 `provider_*.yaml`，不影响当前代理。订阅 URL 来自 `meow-mode/yamls-config-http.orig`，**此文件包含订阅 token，仅留设备，不入库、不外传**。换机场时只改该文件里的 `url:` 与刷新循环，再跑一次 `update-providers.sh`、`mk-yamls-file.sh` 与 `start.sh restart`。
 
 ### 4.2 规则集镜像与刷新
 
@@ -276,6 +276,18 @@ curl -s -H "Authorization: Bearer 12345" 'http://127.0.0.1:9999/traffic/ledger?l
 - `enhanced-mode: fake-ip`：保持 `redir-host`，避免与 dnsmasq 现有链路变化。
 - `dialer-proxy` 链式代理、MASQUE、WireGuard 等：当前订阅用不到。
 - `prefer-h3`：需要构建带 `dns-quic` 特性，当前 release 未确认，不盲开。
+
+### 6.6 收紧上游网段放行（自定义局域网 IPv4）
+
+ShellCrash 默认从本机 `scope link` 路由自动识别「局域网网段」，会把 WAN 口所在的上游网段（如 `192.168.1.0/24`）也一并加入 `INPUT` 放行、DNS 重定向（`:1053`）与 TPROXY 源匹配范围。若上游网段里还有其它设备，可改用官方的自定义网段配置把它收紧到仅上游网关：
+
+```sh
+# configs/ShellCrash.cfg
+cust_host_ipv4='192.168.31.0/24 192.168.1.1/32'
+replace_default_host_ipv4=ON
+```
+
+`start.sh restart` 后由 `starts/fw_getlanip.sh` 生效，无需改动 ShellCrash 核心脚本；`INPUT`、`shellcrash_dns`、`shellcrash_mark` 三处同步收紧，而发往 `192.168.1.0/24` 的出站流量仍由 `reserve_ipv4`（`192.168.0.0/16`）跳过 TPROXY，行为不变。回退时删掉这两行并重启 ShellCrash。
 
 ---
 
