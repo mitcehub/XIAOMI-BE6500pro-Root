@@ -2,7 +2,7 @@
 
 > 适用设备：Xiaomi BE6500 Pro（RD08，192.168.31.1）· 固件 1.1.123
 > 前置：已完成 [07-ShellCrash-Tproxy配置.md](07-ShellCrash-Tproxy配置.md)，ShellCrash 以 `Tproxy` + mihomo 稳定运行
-> 结果：ShellCrash 外壳 / 防火墙 / DNS / 守卫 / 面板全部不变，仅把 `CrashCore.raw` 从 mihomo 换成 meow-rs v0.33.1（初始部署为 v0.32.0，2026-12-23 升级，见 6.7；仍以 `CrashCore` 名字运行，`pidof CrashCore`、`killall CrashCore` 天然兼容）
+> 结果：ShellCrash 外壳 / 防火墙 / DNS / 守卫 / 面板全部不变，仅把 `CrashCore.raw` 从 mihomo 换成 meow-rs v0.33.3（初始部署为 v0.32.0，2026-12-23 升级 v0.33.1 见 6.7、2026-12-24 升级 v0.33.3 见 6.9；仍以 `CrashCore` 名字运行，`pidof CrashCore`、`killall CrashCore` 天然兼容）
 > 配套脚本：本目录 `meow-mode/` 下的 8 个文件（设备上位于 `/data/other_vol/ShellCrash/meow-mode/`）
 
 ---
@@ -29,7 +29,7 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 | DNS `nameserver-policy` 代理标记 | `"https://8.8.8.8/dns-query#🚀 节点选择"` | 改为 `"https://8.8.8.8/dns-query?proxy=🚀 节点选择"`（用 ASCII 模式 `sed -i '/dns-query#/s/#/?proxy=/'` 转换，避免 sed 匹配中文/emoji 失败） |
 | 进程名 | `CrashCore` | 以 `CrashCore.raw` 文件名安装，`/tmp/ShellCrash/CrashCore` 软链指向它，`comm=CrashCore` |
 | 资源占用 | mihomo 常驻约 57MB 文件 | meow 二进制 15.8MB，运行 RSS 约 48–52MB |
-| API | `/version` 返回 `v1.19.35` | `/version` 返回 `{"version":"v0.33.1","meta":true}`（升级前为 v0.32.0）；`/proxies`、`/providers/proxies`、`/rules`、PUT 选组均兼容 Zashboard / ShellCrash `web_save`/`web_restore` |
+| API | `/version` 返回 `v1.19.35` | `/version` 返回 `{"version":"v0.33.3","meta":true}`（升级前依次为 v0.32.0、v0.33.1）；`/proxies`、`/providers/proxies`、`/rules`、PUT 选组均兼容 Zashboard / ShellCrash `web_save`/`web_restore` |
 | 策略组顺序（Zashboard 面板） | 自动创建的 `GLOBAL.all` 保持配置顺序 | meow 自动生成的 `GLOBAL.all` **按名称 Unicode 排序**（主策略组置顶），而 Zashboard 按 `GLOBAL.all` 下标排策略组，面板会变成「漏网之鱼、自动选择、各区域自动…节点选择」的乱序；`clash_modify.sh.meow` 在 `merger_yaml` 里显式补一个 `GLOBAL` 策略组（按 `yamls/config.yaml` 顺序列出 13 个策略组），跳过 meow 自动生成，面板即恢复原顺序 |
 
 ---
@@ -68,7 +68,7 @@ meow 与 mihomo 的差异点（已在本机实测并适配）：
 mkdir -p /data/other_vol/ShellCrash/meow-mode
 # 上传脚本后：
 chmod 755 /data/other_vol/ShellCrash/meow-mode/*.sh /data/other_vol/ShellCrash/meow-mode/*.meow
-# meow 原件（当前为 meow-rs v0.33.1 aarch64-musl 发布包，sha256 84087220d6738a057bba57a133e38e435d0ee84c8a548e2eb4eb0b32dabdd6d9；初始部署版本 v0.32.0 的 sha256 为 19577abdcef26c4b09bbf4825ddfba5849044b1eb72d2759f6f08a62cf10e773）
+# meow 原件（当前为 meow-rs v0.33.3 aarch64-musl 发布包，sha256 d996122df68ec80040d7b33353476c44c4916d2be394853b2310fac327147f4f；v0.33.1 为 84087220d6738a057bba57a133e38e435d0ee84c8a548e2eb4eb0b32dabdd6d9；初始 v0.32.0 为 19577abdcef26c4b09bbf4825ddfba5849044b1eb72d2759f6f08a62cf10e773）
 cp <meow二进制> /data/other_vol/ShellCrash/meow-mode/meow && chmod 755 /data/other_vol/ShellCrash/meow-mode/meow
 # 首份 yamls-config-http.orig 备份（含订阅 URL，留在设备）
 cp /data/other_vol/ShellCrash/yamls/config.yaml /data/other_vol/ShellCrash/meow-mode/yamls-config-http.orig
@@ -92,7 +92,7 @@ cat /proc/$p/comm          # CrashCore
 netstat -lntp | grep CrashCore   # 0.0.0.0:9999 / 127.0.0.1:7890 / :::7893 / :::1053
 /data/other_vol/ShellCrash/tproxy_guard.sh check   # mode=Tproxy core=... bad=[]
 curl -s -H "Authorization: Bearer 12345" http://127.0.0.1:9999/version
-# {"version":"v0.33.1","meta":true}
+# {"version":"v0.33.3","meta":true}
 ip rule | grep 0x1ed4; iptables -w -t mangle -S shellcrash_mark | grep TPROXY
 ```
 
@@ -164,7 +164,7 @@ meow 不读取 mihomo 的 `cache.db`，首次切换后选择组会回到默认�
 
 ## 六、meow 特性与配置体检（2026-12-20）
 
-本节体检基于当时运行的 meow-rs **v0.32.0**（2026-12-17 发布）；2026-12-23 已升级到最新稳定版 **v0.33.1**（2026-12-21 发布），升级记录见 6.7。用 `meow -t`、`GET /configs`、`GET /dns/query`、`GET /connections`、`GET /logbook` 逐项对照后，做了以下清理与启用：
+本节体检基于当时运行的 meow-rs **v0.32.0**（2026-12-17 发布）；2026-12-23 升级到 **v0.33.1**，2026-12-24 升级到最新稳定版 **v0.33.3**（2026-12-23 发布），升级记录见 6.7、6.9。用 `meow -t`、`GET /configs`、`GET /dns/query`、`GET /connections`、`GET /logbook` 逐项对照后，做了以下清理与启用：
 
 ### 6.1 清理的无效/遗留配置（已在设备生效）
 
@@ -310,6 +310,44 @@ rm -f $CR/CrashCore.raw && ln $M/meow $CR/CrashCore.raw
 
 **说明**：meow 的 rule-provider 支持 mihomo 兼容的 `proxy:` 字段（留空 = DIRECT）；如果以后某个镜像直连又抖动，可在对应 provider 后加 `proxy: 🚀 节点选择` 走代理拉取。回滚：把备份目录里的 `yamls-config.yaml`、`yamls-config-http.orig` 覆盖回原位，执行 `PUT /configs` 热加载或 `start.sh restart`。
 
+### 6.9 升级 meow 内核到 v0.33.3（2026-12-24）
+
+上游 `meow-rs/meow-rs` 发布稳定版 **v0.33.3**（2026-12-23 12:41 UTC）。其中 `v0.33.2` 的 GitHub Release 制品因 Alpine CDN 轮换 `apk-tools-static` 导致打包被跳过，v0.33.3 补发了完整的 0.33.2 引擎与安全更新及打包修复；对本机最有价值的是 `maxminddb` 升级到 `0.31.0`（`RUSTSEC-2026-0712` / `GHSA-hj94-g986-h9r7`，GeoIP/ASN `.mmdb` 解析防资源耗尽），以及 WireGuard 休眠/DDNS 恢复、AnyTLS 晚到 `SYNACK` 日志降级、健康检查失效成员日志去重、TProxy/HTTP/UDP 拨号错误补充出站上下文。无破坏性配置变更。
+
+发布包与校验（本机留存 `D:/节点工具/meow-rs/v0.33.3/`）：
+
+- `meow-v0.33.3-aarch64-unknown-linux-musl.tar.gz`（9417077 bytes）sha256 `fdc68a0804c4d40528629b36087791bcb797a2d773318a1354d76f1035bf1a70`
+- 包内 `meow` 二进制（15946472 bytes，ELF 64-bit ARM aarch64 静态链接）sha256 `d996122df68ec80040d7b33353476c44c4916d2be394853b2310fac327147f4f`
+- `meow.new -v` → `Meow Meta 0.33.3`
+
+升级步骤（与 6.7 一致，全程带 deadman 自动回退）：
+
+1. 上传 `meow.new` 到 `meow-mode/`，核对 sha256，预检 `meow.new -v` 与 `meow.new -t -d /data/other_vol/ShellCrash -f /tmp/ShellCrash/config.yaml` → `Configuration test passed`、`rc=0`（256 行已知无害告警：103 条 `unknown keys in proxy`、30 条 `skip-cert-verify is ignored`）。
+2. 旧内核备份：`meow-mode/backup-v0.33.1/meow.v0.33.1.gz`（`gzip -9`，8502036 bytes）+ `meow.v0.33.1.sha256`。
+3. 武装 `deadman.sh 120` → `start.sh stop` → `ln -f meow.new meow`、重建 `CrashCore.raw` 硬链接 → `start.sh start`（`2026-12-24_08:21:29~ShellCrash服务已启动！`）。
+4. 验收通过后 `touch /tmp/meow_confirmed` 并删 `/tmp/meow_switch_arm` 解除 deadman，删除 `meow.new` 与确认标记。
+
+验收：
+
+- `/version` → `v0.33.3; meta:true`；`pid=18862 comm=CrashCore`，`/proc/18862/exe → CrashCore.raw`，`meow` 与 `CrashCore.raw` 同 inode（`links=2`，15946472 bytes）
+- providers：`Airport_01=54`、`Airport_02=109`、`Airport_03=48`；rule-providers 23 个全部加载；策略组选择保持：`🚀 节点选择=🇭🇰🇹🇼港台自动`、`🤖 AI=🇺🇸 美国自动`、`GLOBAL=🚀 节点选择`
+- `tproxy_guard.sh check` → `mode=Tproxy core=18862 bad=[]`；`minute` rc=0；监听 `:::7893`、`:::1053`、`127.0.0.1:7890`、`0.0.0.0:9999`
+- 联网：PC baidu 200 / gstatic 204 / google 204 / github 200；`nslookup www.google.com 192.168.31.1` 返回真实 IPv4/IPv6
+- `logbook` 升级后新增 warning 为 0（fastly 镜像生效后的规则集刷新无超时）；meow RSS ≈ 45MB；`/data/other_vol` 可用约 85MB（含 v0.33.1 备份）
+
+回滚到 v0.33.1：
+
+```sh
+CR=/data/other_vol/ShellCrash; M=$CR/meow-mode
+/bin/ash $CR/start.sh stop
+gzip -dc $M/backup-v0.33.1/meow.v0.33.1.gz > $M/meow && chmod 755 $M/meow
+rm -f $CR/CrashCore.raw && ln $M/meow $CR/CrashCore.raw
+/bin/ash $CR/start.sh start
+# 校验：/version 应回到 v0.33.1，tproxy_guard.sh check 输出 bad=[]
+```
+
+紧急兜底仍是一键回退 mihomo：`/bin/sh /data/other_vol/ShellCrash/meow-mode/force_mihomo.sh`。
+
 ---
 
 ## 七、常见问题
@@ -330,7 +368,7 @@ mihomo 模式守卫用 API `/version` 200 判断；meow 模式改为 `netstat` �
 先 `force_mihomo.sh` 回退并确认 mihomo 正常，再删除 `/data/other_vol/ShellCrash/meow-mode/`、`provider_*.yaml`、`configs/.meow_mode`；`rule-providers/` 可留可删。
 
 **Q6：升级 meow 怎么做？**
-按 6.7 流程：上传新二进制为 `meow.new` → 核对 sha256、`meow.new -v`、`meow.new -t -f /tmp/ShellCrash/config.yaml` 预检通过 → 旧内核 `gzip -9` 备份到 `meow-mode/backup-v<旧版本>/` → 武装 `deadman.sh 120` → `start.sh stop` → `ln -f meow.new meow` 并重建 `CrashCore.raw` 硬链接 → `start.sh start` → 120 秒内按 3.3 验收，通过后 `touch /tmp/meow_confirmed` 解除 deadman；失败自动回退 mihomo，旧内核可用备份还原。
+按 6.7 / 6.9 流程：上传新二进制为 `meow.new` → 核对 sha256、`meow.new -v`、`meow.new -t -f /tmp/ShellCrash/config.yaml` 预检通过 → 旧内核 `gzip -9` 备份到 `meow-mode/backup-v<旧版本>/` → 武装 `deadman.sh 120` → `start.sh stop` → `ln -f meow.new meow` 并重建 `CrashCore.raw` 硬链接 → `start.sh start` → 120 秒内按 3.3 验收，通过后 `touch /tmp/meow_confirmed` 解除 deadman；失败自动回退 mihomo，旧内核可用备份还原。
 
 **Q7：面板策略组顺序乱了、少了个「韩国自动」？**
 - 顺序乱是 meow 自动生成的 `GLOBAL` 按名称 Unicode 排序（Zashboard 按 `GLOBAL.all` 下标渲染策略组）导致的，已在 `clash_modify.sh.meow` 的 `merger_yaml` 中显式声明 `GLOBAL`：`proxies: [🚀 节点选择, ♻️ 自动选择, 🇭🇰🇹🇼港台自动, 🇯🇵 日本自动, 🇰🇷 韩国自动, 🇸🇬 新加坡自动, 🇺🇸 美国自动, 🤖 AI, 🏞️ Instagram, 🎵 TikTok, 🪟 Microsoft, 🍏 Apple, 🐠 漏网之鱼]`，面板顺序即与 `yamls/config.yaml` 一致；增删策略组时同步改这一行。
