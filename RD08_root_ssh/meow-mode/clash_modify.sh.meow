@@ -258,6 +258,11 @@ merger_yaml() {
     # [meow-mode] mihomo 的 DNS 代理标记 #proxy 在 meow 中要写成 ?proxy=
     if [ -f "$CRASHDIR/configs/.meow_mode" ]; then
         sed -i '/dns-query#/s/#/?proxy=/' "$TMPDIR"/config.yaml
+        # [meow-mode] opencode.ai 强制直连：保留家宽独立出口 IP，避免机场共享 IP 触发
+        # OpenCode 免费额度的网络维度限制；放在 rules 最前面，优先于 UDP443 REJECT 与 my-direct。
+        if ! grep -q 'DOMAIN-SUFFIX,opencode.ai,🟢 直连' "$TMPDIR"/config.yaml; then
+            sed -i '/^rules:[[:space:]]*$/a\ - DOMAIN-SUFFIX,opencode.ai,🟢 直连' "$TMPDIR"/config.yaml
+        fi
         # [meow-mode] 显式声明 GLOBAL 策略组，保持策略组顺序与 yamls/config.yaml 一致。
         # meow 自动生成的 GLOBAL.all 按名称 Unicode 排序，Zashboard 又按 GLOBAL.all 排策略组，
         # 不声明时面板顺序会被打乱；这里把 13 个策略组按配置顺序写进 GLOBAL，顺序即恢复。

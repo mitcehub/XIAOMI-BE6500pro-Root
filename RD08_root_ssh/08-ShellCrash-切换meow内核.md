@@ -240,13 +240,36 @@ curl -s -H "Authorization: Bearer 12345" 'http://127.0.0.1:9999/traffic/ledger?l
 - **`logbook` / `traffic-ledger`**：本机配置了 `external-controller`，两者默认开启；headless（无 API 端口）时默认关闭。
 - 其它兼容可用的 API：`/statistics`、`/dns/results`、`/cache/dns/flush`、`/providers/rules`、`/listeners`、`/metrics`。
 
-### 6.3 已知无害告警（不用处理）
+### 6.3 单域名直连 + 只屏蔽该域名 AAAA（以 opencode.ai 为例）
+
+某些服务的免费额度会按「网络出口」统计，走共享机场出口容易被判超额；但家宽对该域名的 IPv6 直连又不通，客户端优先 IPv6 会超时/重置。此时可对**单个域名**同时做两件事，不影响其他域名的 IPv6 与代理分流：
+
+1. **规则置顶直连**：`clash_modify.sh.meow` 在 `.meow_mode` 分支把 `DOMAIN-SUFFIX,opencode.ai,🟢 直连` 插到 `rules:` 首行（优先于 UDP443 REJECT 与 `my-direct` 等规则集），同步写入 `yamls/config.yaml`。出口保持家宽独立 IP。
+2. **DNS 层只对该域名屏蔽 AAAA**：在 `yamls/user.yaml` 的 `dns:` 下用 meow 扩展 `response-rules` 返回 NODATA：
+
+```yaml
+  response-rules:
+    - match: '+.opencode.ai'
+      types: [AAAA]
+      action: nodata
+    - match: opencode.ai
+      types: [AAAA]
+      action: nodata
+```
+
+> 注意：PC 的 DNS 查询经 ShellCrash 的 `iptables -t nat` 被 REDIRECT 到 meow 的 `:1053`，**不经过 dnsmasq**，因此改 `/etc/config/dhcp` 的 `address=` 对 PC 无效；必须写在 meow 的 `dns.response-rules` 中（作用于 UDP DNS 监听与 TUN DNS 劫持路径）。
+
+验证：`nslookup -type=AAAA opencode.ai 192.168.31.1` 无 AAAA 记录、A 记录正常，其他域名（如 `www.google.com`）AAAA 照常；`curl --noproxy '*' -m 10 -o /dev/null -w '%{http_code}\n' https://opencode.ai` 返回 200；`GET /connections` 中该域名连接为 `chains: ['DIRECT']`、`rule: DomainSuffix`、`rulePayload: opencode.ai`。
+
+要撤销时，删掉 `clash_modify.sh.meow` 中该注入段、`yamls/config.yaml` 中对应规则行，以及 `user.yaml` 的 `response-rules`，然后 `start.sh restart`。
+
+### 6.4 已知无害告警（不用处理）
 
 - `unknown keys in proxy ...: alterId, cipher`：部分 vless 节点带 mihomo 遗留字段，meow 忽略；不要全局删 `cipher`，否则会误伤 ss 节点。
 - `hysteria2[...]: skip-cert-verify is ignored because fingerprint is set`：节点自带证书指纹时以指纹为准，更安全。
 - `flow: xtls-rprx-vision applies to TCP only`：说明类提示；本机已用规则拒绝非 CN 的 UDP 443（QUIC），客户端会回退 TCP。
 
-### 6.4 按需启用 / 暂不启用
+### 6.5 按需启用 / 暂不启用
 
 - `proxy-providers.<name>.lazy: true`：v0.33.0 起支持（空闲 provider 跳过周期探测，启动与成员变更时仍全量扫一次），需要省 CPU 时可按需启用并重启验证。
 - `tun`：路由器继续用 ShellCrash iptables TPROXY，不需要 TUN。
